@@ -93,11 +93,10 @@
   }
 
   function applyStyle(cfg) {
-    config = {
-      enableShadow: cfg.enableShadow !== false,
-      enableTip: cfg.enableTip !== false,
-      mainColor: cfg.mainColor || DEFAULT_COLOR,
-    };
+    config = Object.assign({}, config, cfg || {});
+    config.enableShadow = config.enableShadow !== false;
+    config.enableTip = config.enableTip !== false;
+    config.mainColor = config.mainColor || DEFAULT_COLOR;
     var style = document.getElementById(STYLE_ID);
     if (!style) {
       style = document.createElement('style');
@@ -482,7 +481,10 @@
 
   function save(patch) {
     return invoke(IPC.SAVE_CONFIG, patch).then(function (next) {
-      if (next && next.mainColor) applyStyle(next);
+      if (next) {
+        config = Object.assign({}, config, next);
+        applyStyle(next);
+      }
       return next;
     }).catch(function (error) {
       info('保存失败: ' + String(error && error.message || error));
@@ -505,6 +507,23 @@
   }
 
   function renderSettings(host) {
+    var disposed = false;
+    var cleanup = null;
+    invoke(IPC.GET_CONFIG).then(function (cfg) {
+      if (disposed) return;
+      if (cfg) applyStyle(cfg);
+      cleanup = buildSettings(host);
+    }).catch(function () {
+      if (disposed) return;
+      cleanup = buildSettings(host);
+    });
+    return function () {
+      disposed = true;
+      if (cleanup) cleanup();
+    };
+  }
+
+  function buildSettings(host) {
     host.textContent = '';
     var ownerEl = hideOwner(host);
 
