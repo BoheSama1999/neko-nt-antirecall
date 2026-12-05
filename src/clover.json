@@ -1,0 +1,8 @@
+{
+  "name": "NekoNTAntiRecall",
+  "type": "js",
+  "version": "0.1.0",
+  "author": "nekotype",
+  "description": "QQ 防撤回：拦截撤回灰条，保留原消息气泡（不含撤回查看器）。",
+  "entry": "main.cjs"
+}
