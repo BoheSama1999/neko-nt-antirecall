@@ -191,6 +191,24 @@ test('单条撤回且未命中缓存时让这次更新失效', () => {
   assert.equal(args[1].cmdName, 'none');
 });
 
+test('撤回事件带回原记录与 peerUid', () => {
+  const store = new MessageStore();
+  const original = textMessage('800', '原文');
+  original.peerUid = 'u_peer';
+  store.remember(original);
+  const revoke = revokeMessage('800');
+  revoke.peerUid = 'u_peer';
+  const args = updateWrapper([revoke]);
+
+  const result = transformSendArgs(args, store, {});
+
+  assert.equal(result.events.length, 1);
+  assert.equal(result.events[0].msgId, '800');
+  assert.equal(result.events[0].peerUid, 'u_peer');
+  assert.equal(result.events[0].restored, true);
+  assert.equal(result.events[0].record.elements[0].textElement.content, '原文');
+});
+
 test('与消息无关的出站参数不受影响', () => {
   const store = new MessageStore();
   const args = [{ type: 'request', eventName: 'x' }, { cmdName: 'nodeIKernelFoo/bar', payload: { url: 'https://example.invalid' } }];

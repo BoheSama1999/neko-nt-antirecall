@@ -115,7 +115,24 @@ function applyOriginal(slot, original) {
 }
 
 function emptyResult() {
-  return { changed: false, restored: 0, removed: 0, recalledIds: new Set() };
+  return { changed: false, restored: 0, removed: 0, recalledIds: new Set(), events: [] };
+}
+
+function pushEvent(result, msg, restored, record) {
+  const msgId = msg && msg.msgId ? String(msg.msgId) : '';
+  if (!msgId) return;
+  const existing = result.events.find((e) => e.msgId === msgId);
+  if (existing) {
+    if (!existing.record && record) existing.record = record;
+    if (record) existing.restored = true;
+    return;
+  }
+  result.events.push({
+    msgId,
+    peerUid: String((msg && msg.peerUid) || ''),
+    restored: Boolean(restored),
+    record: record || null,
+  });
 }
 
 /**
@@ -150,6 +167,7 @@ function processMessageList(list, owner, store, options, result, keepUnknown) {
       applyOriginal(msg, original);
       result.restored++;
       result.changed = true;
+      pushEvent(result, msg, true, original);
       continue;
     }
 
@@ -159,6 +177,7 @@ function processMessageList(list, owner, store, options, result, keepUnknown) {
     result.removed++;
     result.changed = true;
     removedAny = true;
+    pushEvent(result, msg, false);
   }
 
   // 整条实时更新只剩撤回灰条时，把它吞掉，避免渲染层收到空列表
@@ -182,8 +201,10 @@ function processMessageRecord(msg, owner, store, options, result) {
     applyOriginal(msg, original);
     result.restored++;
     result.changed = true;
+    pushEvent(result, msg, true, original);
     return;
   }
+  pushEvent(result, msg, false);
   // 单条撤回无法从参数里「移除」，改用 cmdName=none 让渲染层忽略这次更新
   if (owner && typeof owner.cmdName === 'string') {
     owner.cmdName = 'none';
@@ -225,6 +246,7 @@ function transformSendArgs(args, store, options = {}) {
     restored: result.restored,
     removed: result.removed,
     recalledIds: Array.from(result.recalledIds),
+    events: result.events,
   };
 }
 
